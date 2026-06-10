@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+target/
+.angular/
+
+# Logs
+*.log
+*.err.log
+
+# Local databases and runtime files
+*.mv.db
+*.trace.db
+backend/uploads/
+ai-service/.venv/
+ai-service/.venv-tf/
+ai-service/data/
+ai-service/models/
+ai-service/__pycache__/
+ai-service/scripts/__pycache__/
+__pycache__/
+*.pyc
+
+# Downloaded local tools
+tools/
+
+# Environment files
+.env
+.env.*
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
