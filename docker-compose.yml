@@ -24,6 +24,13 @@ services:
       - AI_PREDICTION_URL=http://ai-service:8001/predict
       - FLOWABLE_DB_PATH=/app/data/flowable-db
       - APP_UPLOAD_DIR=/app/uploads
+      - STORAGE_PROVIDER=${STORAGE_PROVIDER:-local}
+      - AWS_REGION=${AWS_REGION:-us-east-1}
+      - AWS_S3_BUCKET=${AWS_S3_BUCKET}
+      - AWS_S3_ENDPOINT=${AWS_S3_ENDPOINT}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_S3_PATH_PREFIX=${AWS_S3_PATH_PREFIX}
       - DEMO_RESET_TRAMITES_ENABLED=${DEMO_RESET_TRAMITES_ENABLED:-true}
       - DEMO_BULK_TRAMITES_ENABLED=${DEMO_BULK_TRAMITES_ENABLED:-true}
       - DEMO_BULK_TRAMITES_COUNT=${DEMO_BULK_TRAMITES_COUNT:-240}
@@ -36,8 +43,8 @@ services:
 
   frontend:
     build: ./frontend
-    expose:
-      - "80"
+    ports:
+      - "80:80"
     depends_on:
       - backend
     restart: always
