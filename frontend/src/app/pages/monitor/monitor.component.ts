@@ -123,29 +123,88 @@ function getSpeechRecognitionCtor(): any {
                   <small *ngIf="voiceStatus">{{ voiceStatus }}</small>
                 </div>
 
-                <div class="form-body" style="padding: 0; display: flex; flex-direction: column; gap: 16px; flex: 1;">
-                  <div *ngFor="let campo of currentNode?.campos" class="form-field" style="display: flex; flex-direction: column; gap: 4px;">
-                    <label style="font-size: 0.813rem; font-weight: 600; color: #475569;">{{ campo.etiqueta }}</label>
+                <div class="form-body" style="padding: 0; display: flex; flex-direction: column; gap: 16px;">
+                  <div *ngFor="let campo of currentNode?.campos" class="form-field" style="display: flex; flex-direction: column; gap: 6px; border-bottom: 1px dashed rgba(255,255,255,0.05); padding-bottom: 12px;">
+                    <label style="font-size: 0.84rem; font-weight: 700; color: #fb923c;" *ngIf="campo.tipo !== 'LABEL'">
+                      {{ campo.etiqueta }}
+                      <span *ngIf="campo.requerido" style="color: #ef4444;">*</span>
+                    </label>
+                    <p style="margin: -2px 0 4px 0; font-size: 0.74rem; color: #9ca3af; line-height: 1.3;" *ngIf="campo.ayudaText && campo.tipo !== 'LABEL'">{{ campo.ayudaText }}</p>
                     
                     <ng-container [ngSwitch]="campo.tipo">
                       <select *ngSwitchCase="'SELECCION'" [(ngModel)]="campo.valor" class="minimal-input">
+                        <option value="" disabled selected>{{ campo.placeholder || 'Selecciona una opción...' }}</option>
                         <option *ngFor="let opt of campo.opciones" [value]="opt">{{ opt }}</option>
                       </select>
                       
                       <div *ngSwitchCase="'FOTO'" class="file-field">
                         <input type="file" accept="image/*" class="minimal-input" (change)="uploadCampoFile(campo, $event)">
-                        <a *ngIf="campo.archivoUrl" [href]="getFileUrl(campo.archivoUrl)" target="_blank">{{ campo.archivoNombre || 'Ver imagen cargada' }}</a>
+                        <a *ngIf="campo.archivoUrl" [href]="getFileUrl(campo.archivoUrl)" target="_blank" style="color: #60a5fa; font-weight: 700;">{{ campo.archivoNombre || 'Ver imagen cargada' }}</a>
                         <img *ngIf="isImageFile(campo)" class="upload-image-preview" [src]="getFileUrl(campo.archivoUrl)" [alt]="campo.archivoNombre || campo.etiqueta">
-                        <small *ngIf="campo.uploading">Subiendo archivo...</small>
+                        <small *ngIf="campo.uploading" style="color: #fdba74;">Subiendo archivo...</small>
                       </div>
+                      
                       <div *ngSwitchCase="'ARCHIVO'" class="file-field">
                         <input type="file" [accept]="documentAccept" class="minimal-input" (change)="uploadCampoFile(campo, $event)">
-                        <a *ngIf="campo.archivoUrl" [href]="getFileUrl(campo.archivoUrl)" target="_blank">{{ campo.archivoNombre || 'Ver documento cargado' }}</a>
-                        <small *ngIf="campo.uploading">Subiendo archivo...</small>
+                        <a *ngIf="campo.archivoUrl" [href]="getFileUrl(campo.archivoUrl)" target="_blank" style="color: #60a5fa; font-weight: 700;">{{ campo.archivoNombre || 'Ver documento cargado' }}</a>
+                        <small *ngIf="campo.uploading" style="color: #fdba74;">Subiendo archivo...</small>
                       </div>
-                      <input *ngSwitchCase="'NUMERO'" type="number" [(ngModel)]="campo.valor" class="minimal-input">
-                      <input *ngSwitchDefault type="text" [(ngModel)]="campo.valor" class="minimal-input">
+
+                      <div *ngSwitchCase="'MULTIPLE'" style="display: flex; flex-direction: column; gap: 6px; padding: 4px 0;">
+                        <ng-container *ngIf="campo.renderType === 'radio'; else checkboxGroup">
+                          <label *ngFor="let opt of campo.opciones" style="display: flex; align-items: center; gap: 8px; font-size: 0.84rem; color: #e5e7eb; cursor: pointer;">
+                            <input type="radio" [name]="campo.nombre" [value]="opt" [(ngModel)]="campo.valor" style="accent-color: #fb923c;">
+                            <span>{{ opt }}</span>
+                          </label>
+                        </ng-container>
+                        <ng-template #checkboxGroup>
+                          <label *ngFor="let opt of campo.opciones" style="display: flex; align-items: center; gap: 8px; font-size: 0.84rem; color: #e5e7eb; cursor: pointer;">
+                            <input type="checkbox" [checked]="isCheckboxOptionChecked(campo, opt)" (change)="toggleCheckboxOption(campo, opt)" style="accent-color: #fb923c;">
+                            <span>{{ opt }}</span>
+                          </label>
+                        </ng-template>
+                      </div>
+
+                      <div *ngSwitchCase="'TABLA'" style="width: 100%; overflow-x: auto; background: #18191d; border: 1px solid #34353c; border-radius: 8px; padding: 10px;">
+                        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.78rem; margin-bottom: 8px;">
+                          <thead>
+                            <tr style="border-bottom: 2px solid #34353c; color: #fb923c;">
+                              <th *ngFor="let col of campo.columnas" style="padding: 8px; font-weight: 800;">{{ col.etiqueta }}</th>
+                              <th style="width: 50px; padding: 8px;"></th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr *ngFor="let row of (campo.valor || []); let rIdx = index" style="border-bottom: 1px solid #202126;">
+                              <td *ngFor="let col of campo.columnas" style="padding: 6px;">
+                                <input *ngIf="col.tipo === 'TEXTO'" type="text" [(ngModel)]="row[col.nombre]" style="width: 100%; border: 1px solid #34353c; background: #111113; padding: 6px; border-radius: 4px; font-size: 0.78rem; color: #f9fafb; outline: none;">
+                                <input *ngIf="col.tipo === 'NUMERO'" type="number" [(ngModel)]="row[col.nombre]" style="width: 100%; border: 1px solid #34353c; background: #111113; padding: 6px; border-radius: 4px; font-size: 0.78rem; color: #f9fafb; outline: none;">
+                                <select *ngIf="col.tipo === 'SELECCION'" [(ngModel)]="row[col.nombre]" style="width: 100%; border: 1px solid #34353c; background: #111113; padding: 6px; border-radius: 4px; font-size: 0.78rem; color: #f9fafb; outline: none;">
+                                  <option value="" disabled selected>Selecciona...</option>
+                                  <option *ngFor="let opt of col.opciones" [value]="opt">{{ opt }}</option>
+                                </select>
+                              </td>
+                              <td style="padding: 6px; text-align: center;">
+                                <button type="button" (click)="removeTableRow(campo, rIdx)" style="background: transparent; border: 0; color: #f87171; font-weight: bold; cursor: pointer; font-size: 1.15rem;">×</button>
+                              </td>
+                            </tr>
+                            <tr *ngIf="!(campo.valor || []).length">
+                              <td [attr.colspan]="(campo.columnas?.length || 0) + 1" style="padding: 12px; text-align: center; color: #94a3b8; font-style: italic;">
+                                Ninguna fila agregada. Haz click abajo para agregar una.
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                        <button type="button" (click)="addTableRow(campo)" style="border: 1px solid #fb923c; background: rgba(249, 115, 22, 0.08); color: #fb923c; padding: 6px 12px; border-radius: 6px; font-size: 0.74rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 4px;">+ Agregar Fila</button>
+                      </div>
+
+                      <div *ngSwitchCase="'LABEL'" style="padding: 12px; background: #202126; border-left: 4px solid #f97316; border-radius: 0 8px 8px 0; font-size: 0.85rem; color: #e5e7eb; line-height: 1.45; font-style: italic;">
+                        <strong>{{ campo.etiqueta }}</strong>: {{ campo.ayudaText }}
+                      </div>
+                      
+                      <input *ngSwitchCase="'NUMERO'" type="number" [(ngModel)]="campo.valor" class="minimal-input" [placeholder]="campo.placeholder || ''">
+                      <input *ngSwitchDefault type="text" [(ngModel)]="campo.valor" class="minimal-input" [placeholder]="campo.placeholder || ''">
                     </ng-container>
+                    <div *ngIf="campo.error" style="color: #f87171; font-size: 0.74rem; font-weight: 800; margin-top: 2px;">⚠️ {{ campo.error }}</div>
                   </div>
 
                   <!-- Decisiones -->
@@ -287,44 +346,131 @@ function getSpeechRecognitionCtor(): any {
                     <span>Tiempo: {{ formatDuration(log.duracionSegundos) }}</span>
                   </div>
                   <div *ngIf="getHistoryFields(log, i).length" class="history-fields">
-                    <div *ngFor="let c of getHistoryFields(log, i)" class="history-field" [class.with-preview]="c.archivoUrl || isEditingLog(i)">
-                      <span class="history-field-label">{{ c.etiqueta }}:</span>
+                    <div *ngFor="let c of getHistoryFields(log, i)" class="history-field" [class.with-preview]="c.archivoUrl || isEditingLog(i) || c.tipo === 'TABLA'">
+                      <span class="history-field-label" style="font-weight: 700; color: #475569;">{{ c.etiqueta }}:</span>
                       <ng-container *ngIf="isEditingLog(i); else readOnlyField">
                         <ng-container [ngSwitch]="c.tipo">
                           <select *ngSwitchCase="'SELECCION'" [(ngModel)]="c.valor" class="minimal-input">
                             <option *ngFor="let opt of c.opciones || []" [value]="opt">{{ opt }}</option>
                           </select>
+                          
+                          <div *ngSwitchCase="'MULTIPLE'" style="display: flex; flex-direction: column; gap: 4px; padding: 4px 0;">
+                            <ng-container *ngIf="c.renderType === 'radio'; else editCheckboxGroup">
+                              <label *ngFor="let opt of c.opciones" style="display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: #1e293b; cursor: pointer;">
+                                <input type="radio" [name]="'edit_' + c.nombre" [value]="opt" [(ngModel)]="c.valor">
+                                <span>{{ opt }}</span>
+                              </label>
+                            </ng-container>
+                            <ng-template #editCheckboxGroup>
+                              <label *ngFor="let opt of c.opciones" style="display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: #1e293b; cursor: pointer;">
+                                <input type="checkbox" [checked]="isCheckboxOptionChecked(c, opt)" (change)="toggleCheckboxOption(c, opt)">
+                                <span>{{ opt }}</span>
+                              </label>
+                            </ng-template>
+                          </div>
+
+                          <div *ngSwitchCase="'TABLA'" style="width: 100%; overflow-x: auto; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; margin-top: 4px;">
+                            <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.74rem; margin-bottom: 6px;">
+                              <thead>
+                                <tr style="border-bottom: 2px solid #cbd5e1; color: #1e293b;">
+                                  <th *ngFor="let col of c.columnas" style="padding: 4px 8px; font-weight: 700;">{{ col.etiqueta }}</th>
+                                  <th style="width: 30px;"></th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                <tr *ngFor="let row of (c.valor || []); let rIdx = index" style="border-bottom: 1px solid #e2e8f0;">
+                                  <td *ngFor="let col of c.columnas" style="padding: 4px;">
+                                    <input *ngIf="col.tipo === 'TEXTO'" type="text" [(ngModel)]="row[col.nombre]" style="width: 100%; padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px; background: white; color: #1e293b;">
+                                    <input *ngIf="col.tipo === 'NUMERO'" type="number" [(ngModel)]="row[col.nombre]" style="width: 100%; padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px; background: white; color: #1e293b;">
+                                    <select *ngIf="col.tipo === 'SELECCION'" [(ngModel)]="row[col.nombre]" style="width: 100%; padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px; background: white; color: #1e293b;">
+                                      <option *ngFor="let opt of col.opciones" [value]="opt">{{ opt }}</option>
+                                    </select>
+                                  </td>
+                                  <td><button type="button" (click)="removeTableRow(c, rIdx)" style="color: #ef4444; border: 0; background: transparent; font-weight: bold; cursor: pointer;">×</button></td>
+                                </tr>
+                              </tbody>
+                            </table>
+                            <button type="button" (click)="addTableRow(c)" style="border: 1px solid #cbd5e1; background: #ffffff; color: #1e293b; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: bold; cursor: pointer;">+ Fila</button>
+                          </div>
+
+                          <div *ngSwitchCase="'LABEL'" style="font-size: 0.8rem; font-style: italic; color: #64748b;">
+                            {{ c.ayudaText }}
+                          </div>
+
                           <div *ngSwitchCase="'FOTO'" class="file-field">
                             <input type="file" accept="image/*" class="minimal-input" (change)="uploadEditedCampoFile(c, $event)">
                             <a *ngIf="c.archivoUrl" [href]="getFileUrl(c.archivoUrl)" target="_blank">{{ c.archivoNombre || 'Ver imagen cargada' }}</a>
                             <img *ngIf="isImageFile(c)" class="upload-image-preview" [src]="getFileUrl(c.archivoUrl)" [alt]="c.archivoNombre || c.etiqueta">
                             <small *ngIf="c.uploading">Subiendo archivo...</small>
                           </div>
+                          
                           <div *ngSwitchCase="'ARCHIVO'" class="file-field">
                             <input type="file" [accept]="documentAccept" class="minimal-input" (change)="uploadEditedCampoFile(c, $event)">
                             <a *ngIf="c.archivoUrl" [href]="getFileUrl(c.archivoUrl)" target="_blank">{{ c.archivoNombre || 'Ver documento cargado' }}</a>
                             <small *ngIf="c.uploading">Subiendo archivo...</small>
                           </div>
+                          
                           <input *ngSwitchCase="'NUMERO'" type="number" [(ngModel)]="c.valor" class="minimal-input">
                           <input *ngSwitchDefault type="text" [(ngModel)]="c.valor" class="minimal-input">
                         </ng-container>
                       </ng-container>
+                      
                       <ng-template #readOnlyField>
-                        <ng-container *ngIf="c.archivoUrl; else plainValue">
-                          <div class="history-file-header">
-                            <span class="history-file-type">{{ getFileTypeLabel(c) }}</span>
-                            <a [href]="getFileUrl(c.archivoUrl)" target="_blank">{{ c.archivoNombre || 'Abrir archivo' }}</a>
-                          </div>
-                          <img *ngIf="isImageFile(c)" class="history-image-preview" [src]="getFileUrl(c.archivoUrl)" [alt]="c.archivoNombre || c.etiqueta">
-                          <iframe *ngIf="isPdfFile(c)" class="history-pdf-preview" [src]="getSafeFileUrl(c)" title="Vista previa PDF"></iframe>
-                          <div *ngIf="!isImageFile(c) && !isPdfFile(c)" class="history-document-preview">
-                            <strong>{{ c.archivoNombre || c.valor || 'Documento adjunto' }}</strong>
-                            <span>{{ c.archivoTipo || 'Archivo adjunto' }}</span>
+                        <ng-container *ngIf="c.tipo === 'TABLA'">
+                          <div style="width: 100%; overflow-x: auto; margin-top: 4px;">
+                            <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.74rem;">
+                              <thead>
+                                <tr style="background: #e2e8f0; color: #1e293b; border-bottom: 2px solid #cbd5e1;">
+                                  <th *ngFor="let col of c.columnas" style="padding: 4px 8px; border: 1px solid #cbd5e1; font-weight: 700;">{{ col.etiqueta }}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                <tr *ngFor="let row of (c.valor || [])" style="border-bottom: 1px solid #e2e8f0;">
+                                  <td *ngFor="let col of c.columnas" style="padding: 4px 8px; border: 1px solid #cbd5e1; background: #ffffff; color: #1e293b;">
+                                    {{ row[col.nombre] || '-' }}
+                                  </td>
+                                </tr>
+                                <tr *ngIf="!(c.valor || []).length">
+                                  <td [attr.colspan]="c.columnas?.length" style="padding: 6px; text-align: center; color: #94a3b8; font-style: italic; background: #ffffff;">
+                                    Sin filas registradas
+                                  </td>
+                                </tr>
+                              </tbody>
+                            </table>
                           </div>
                         </ng-container>
-                        <ng-template #plainValue>
-                          <span class="history-plain-value">{{ c.valor || 'N/A' }}</span>
-                        </ng-template>
+
+                        <ng-container *ngIf="c.tipo === 'MULTIPLE'">
+                          <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px;">
+                            <span *ngFor="let val of (isArray(c.valor) ? c.valor : [c.valor])" style="background: #e0f2fe; border: 1px solid #bae6fd; border-radius: 4px; padding: 2px 6px; font-size: 0.72rem; color: #0369a1; font-weight: 700;">
+                              {{ val || '-' }}
+                            </span>
+                          </div>
+                        </ng-container>
+
+                        <ng-container *ngIf="c.tipo === 'LABEL'">
+                          <div style="font-size: 0.78rem; font-style: italic; color: #64748b; margin-top: 2px;">
+                            {{ c.ayudaText }}
+                          </div>
+                        </ng-container>
+
+                        <ng-container *ngIf="c.tipo !== 'TABLA' && c.tipo !== 'MULTIPLE' && c.tipo !== 'LABEL'">
+                          <ng-container *ngIf="c.archivoUrl; else plainValue">
+                            <div class="history-file-header">
+                              <span class="history-file-type">{{ getFileTypeLabel(c) }}</span>
+                              <a [href]="getFileUrl(c.archivoUrl)" target="_blank">{{ c.archivoNombre || 'Abrir archivo' }}</a>
+                            </div>
+                            <img *ngIf="isImageFile(c)" class="history-image-preview" [src]="getFileUrl(c.archivoUrl)" [alt]="c.archivoNombre || c.etiqueta">
+                            <iframe *ngIf="isPdfFile(c)" class="history-pdf-preview" [src]="getSafeFileUrl(c)" title="Vista previa PDF"></iframe>
+                            <div *ngIf="!isImageFile(c) && !isPdfFile(c)" class="history-document-preview">
+                              <strong>{{ c.archivoNombre || c.valor || 'Documento adjunto' }}</strong>
+                              <span>{{ c.archivoTipo || 'Archivo adjunto' }}</span>
+                            </div>
+                          </ng-container>
+                          <ng-template #plainValue>
+                            <span class="history-plain-value">{{ c.valor || 'N/A' }}</span>
+                          </ng-template>
+                        </ng-container>
                       </ng-template>
                     </div>
                   </div>
@@ -421,7 +567,7 @@ function getSpeechRecognitionCtor(): any {
     .panel-header { padding: 24px; border-bottom: 1px solid var(--border-color); }
     .panel-header h3 { font-size: 1.1rem; }
     .panel-header p { font-size: 0.75rem; color: var(--text-muted); }
-    .form-body { padding: 24px; flex: 1; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+    .form-body { display: flex; flex-direction: column; gap: 16px; }
     .form-field { display: flex; flex-direction: column; gap: 6px; }
     .form-field label { font-size: 0.75rem; color: var(--text-muted); }
     .minimal-input { padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; }
@@ -1430,7 +1576,7 @@ export class MonitorComponent implements OnInit, OnDestroy {
     const log = this.selectedTramite.historial.find((h: any) => h.nodoId === nodeId);
     if (!log || log.duracionSegundos == null) return '';
     
-    const seg = log.duracionSegundos;
+    const seg = Math.max(0, log.duracionSegundos);
     if (seg < 60) return seg + ' seg';
     const min = Math.floor(seg / 60);
     if (min < 60) return min + ' min';
@@ -1438,20 +1584,30 @@ export class MonitorComponent implements OnInit, OnDestroy {
     return hrs + ' hrs';
   }
 
+  parseDate(dateStr: any): Date {
+    if (!dateStr) return new Date();
+    if (typeof dateStr === 'number') return new Date(dateStr);
+    let str = String(dateStr);
+    if (!str.endsWith('Z') && !str.includes('+') && !/-\d{2}:\d{2}$/.test(str)) {
+      str = str + 'Z';
+    }
+    return new Date(str);
+  }
+
   getTiempoTotalTramite(t: any): string {
     if (!t.fechaInicio) return 'N/A';
-    const start = new Date(t.fechaInicio).getTime();
+    const start = this.parseDate(t.fechaInicio).getTime();
     
     let end: number;
     if (t.estado === 'FINALIZADO' && t.historial && t.historial.length > 0) {
       const ultimoLog = t.historial[t.historial.length - 1];
-      end = new Date(ultimoLog.fechaCompletado).getTime();
+      end = this.parseDate(ultimoLog.fechaCompletado).getTime();
     } else {
       end = new Date().getTime();
     }
     
     const diffSecs = Math.floor((end - start) / 1000);
-    if (diffSecs < 60) return diffSecs + ' seg';
+    if (diffSecs < 60) return Math.max(0, diffSecs) + ' seg';
     const diffMins = Math.floor(diffSecs / 60);
     if (diffMins < 60) return diffMins + ' min';
     const diffHrs = Math.floor(diffMins / 60);
@@ -2196,6 +2352,90 @@ export class MonitorComponent implements OnInit, OnDestroy {
       return;
     }
 
+    // Dynamic Form Builder Validation Rules
+    let formIsValid = true;
+    if (this.currentNode && this.currentNode.campos) {
+      for (const campo of this.currentNode.campos) {
+        campo.error = '';
+
+        if (campo.requerido) {
+          if (campo.tipo === 'FOTO' || campo.tipo === 'ARCHIVO') {
+            if (!campo.archivoUrl) {
+              campo.error = 'Este archivo es obligatorio.';
+              formIsValid = false;
+            }
+          } else if (campo.tipo === 'MULTIPLE') {
+            if (campo.renderType === 'checkbox') {
+              if (!Array.isArray(campo.valor) || campo.valor.length === 0) {
+                campo.error = 'Selecciona al menos una opción.';
+                formIsValid = false;
+              }
+            } else {
+              if (campo.valor === undefined || campo.valor === null || campo.valor === '') {
+                campo.error = 'Selecciona una opción.';
+                formIsValid = false;
+              }
+            }
+          } else if (campo.tipo === 'TABLA') {
+            if (!Array.isArray(campo.valor) || campo.valor.length === 0) {
+              campo.error = 'Debes agregar al menos una fila a la tabla.';
+              formIsValid = false;
+            } else {
+              // Optionally check that every cell is populated
+              for (let rIdx = 0; rIdx < campo.valor.length; rIdx++) {
+                const row = campo.valor[rIdx];
+                for (const col of campo.columnas || []) {
+                  const cellVal = row[col.nombre];
+                  if (cellVal === undefined || cellVal === null || String(cellVal).trim() === '') {
+                    campo.error = `Fila ${rIdx + 1}: Completa todas las celdas de la tabla.`;
+                    formIsValid = false;
+                    break;
+                  }
+                }
+                if (campo.error) break;
+              }
+            }
+          } else if (campo.tipo !== 'LABEL') {
+            if (campo.valor === undefined || campo.valor === null || String(campo.valor).trim() === '') {
+              campo.error = 'Este campo es obligatorio.';
+              formIsValid = false;
+            }
+          }
+        }
+
+        // Text Length Validations
+        if (campo.tipo === 'TEXTO' && campo.valor !== undefined && campo.valor !== null && campo.valor !== '') {
+          const valStr = String(campo.valor);
+          if (campo.minLen !== undefined && campo.minLen !== null && valStr.length < campo.minLen) {
+            campo.error = `Debe tener al menos ${campo.minLen} caracteres.`;
+            formIsValid = false;
+          }
+          if (campo.maxLen !== undefined && campo.maxLen !== null && valStr.length > campo.maxLen) {
+            campo.error = `No debe exceder los ${campo.maxLen} caracteres.`;
+            formIsValid = false;
+          }
+        }
+
+        // Numeric Range Validations
+        if (campo.tipo === 'NUMERO' && campo.valor !== undefined && campo.valor !== null && campo.valor !== '') {
+          const valNum = Number(campo.valor);
+          if (campo.minVal !== undefined && campo.minVal !== null && valNum < campo.minVal) {
+            campo.error = `El valor mínimo permitido es ${campo.minVal}.`;
+            formIsValid = false;
+          }
+          if (campo.maxVal !== undefined && campo.maxVal !== null && valNum > campo.maxVal) {
+            campo.error = `El valor máximo permitido es ${campo.maxVal}.`;
+            formIsValid = false;
+          }
+        }
+      }
+    }
+
+    if (!formIsValid) {
+      alert('Por favor, corrige los errores en el formulario antes de completar la etapa.');
+      return;
+    }
+
     if (outcomeFromBtn) {
       this.selectedOutcome = outcomeFromBtn;
     }
@@ -2228,5 +2468,45 @@ export class MonitorComponent implements OnInit, OnDestroy {
         alert(errorMsg);
       }
     });
+  }
+
+  // Form Builder Monitor helper functions
+  toggleCheckboxOption(campo: any, opt: string) {
+    if (!Array.isArray(campo.valor)) {
+      campo.valor = [];
+    }
+    const idx = campo.valor.indexOf(opt);
+    if (idx > -1) {
+      campo.valor.splice(idx, 1);
+    } else {
+      campo.valor.push(opt);
+    }
+  }
+
+  isCheckboxOptionChecked(campo: any, opt: string): boolean {
+    return Array.isArray(campo.valor) && campo.valor.includes(opt);
+  }
+
+  addTableRow(campo: any) {
+    if (!Array.isArray(campo.valor)) {
+      campo.valor = [];
+    }
+    const newRow: any = {};
+    if (campo.columnas) {
+      for (const col of campo.columnas) {
+        newRow[col.nombre] = '';
+      }
+    }
+    campo.valor.push(newRow);
+  }
+
+  removeTableRow(campo: any, idx: number) {
+    if (Array.isArray(campo.valor)) {
+      campo.valor.splice(idx, 1);
+    }
+  }
+
+  isArray(val: any): boolean {
+    return Array.isArray(val);
   }
 }

@@ -764,7 +764,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
           return;
         }
 
-        const date = log.fechaCompletado ? new Date(log.fechaCompletado) : null;
+        const date = log.fechaCompletado ? this.parseDate(log.fechaCompletado) : null;
         rows.push({
           funcionario: log.usuario || 'Sin funcionario',
           tipo: 'Completada',
@@ -1325,11 +1325,21 @@ export class ReportsComponent implements OnInit, OnDestroy {
     return Boolean((log.datosFormulario || []).length || Number(log.duracionSegundos || 0) > 0);
   }
 
+  parseDate(dateStr: any): Date {
+    if (!dateStr) return new Date();
+    if (typeof dateStr === 'number') return new Date(dateStr);
+    let str = String(dateStr);
+    if (!str.endsWith('Z') && !str.includes('+') && !/-\d{2}:\d{2}$/.test(str)) {
+      str = str + 'Z';
+    }
+    return new Date(str);
+  }
+
   private getPendingSinceDate(tramite: any): Date | null {
     const historial = tramite.historial || [];
     const lastLog = historial.length ? historial[historial.length - 1] : null;
     const value = lastLog?.fechaCompletado || tramite.fechaInicio;
-    return value ? new Date(value) : null;
+    return value ? this.parseDate(value) : null;
   }
 
   private getAssigneesForNode(node: any, policy?: any): string[] {

@@ -6,14 +6,22 @@ import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { AuthService } from '../../services/auth.service';
 import { Departamento as DepartamentoApi, Usuario, WorkflowService } from '../../services/workflow.service';
+import { FormBuilderComponent } from '../../components/form-builder/form-builder.component';
 
 type NodeType = 'INICIO' | 'ACTIVIDAD' | 'DECISION' | 'FORK' | 'JOIN' | 'FIN' | 'START' | 'ACTIVITY' | 'END';
-type FieldType = 'TEXTO' | 'NUMERO' | 'SELECCION' | 'FOTO' | 'ARCHIVO';
+type FieldType = 'TEXTO' | 'NUMERO' | 'SELECCION' | 'MULTIPLE' | 'FOTO' | 'ARCHIVO' | 'TABLA' | 'LABEL';
 
 interface Departamento {
   id: string;
   nombre: string;
   funcionariosAsignados?: string[];
+}
+
+interface ColumnaTabla {
+  nombre: string;
+  etiqueta: string;
+  tipo: 'TEXTO' | 'NUMERO' | 'SELECCION';
+  opciones?: string[];
 }
 
 interface CampoFormulario {
@@ -22,6 +30,15 @@ interface CampoFormulario {
   tipo: FieldType;
   opciones?: string[];
   tempOpcion?: string;
+  requerido?: boolean;
+  minLen?: number;
+  maxLen?: number;
+  minVal?: number;
+  maxVal?: number;
+  renderType?: 'checkbox' | 'radio';
+  columnas?: ColumnaTabla[];
+  placeholder?: string;
+  ayudaText?: string;
 }
 
 interface WorkflowNode {
@@ -75,7 +92,7 @@ function getSpeechRecognitionCtor(): any {
 @Component({
   selector: 'app-designer',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, FormBuilderComponent],
   template: `
     <div class="designer-shell">
       <header class="designer-header">
@@ -368,9 +385,12 @@ function getSpeechRecognitionCtor(): any {
             </div>
 
             <div class="inspector-block" *ngIf="isActivity(node)">
-              <div class="block-title">
+              <div class="block-title" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                 <span>Campos del formulario</span>
-                <button type="button" (click)="addField(node)">+ Campo</button>
+                <div style="display: flex; gap: 6px;">
+                  <button type="button" (click)="addField(node)">+ Rápido</button>
+                  <button type="button" class="primary-action" style="min-height: 28px; font-size: 0.72rem; padding: 0 8px; display: flex; align-items: center; gap: 4px;" (click)="openFormBuilder(node)">🛠️ Visual</button>
+                </div>
               </div>
 
               <div *ngIf="node.campos.length === 0" class="empty-panel">Sin campos configurados.</div>
@@ -479,6 +499,14 @@ function getSpeechRecognitionCtor(): any {
           </div>
         </aside>
       </section>
+
+      <app-form-builder
+        *ngIf="showFormBuilderModal"
+        [node]="editingFormNode"
+        [campos]="editingFormNode?.campos || []"
+        (save)="onSaveFormBuilder($event)"
+        (close)="closeFormBuilder()"
+      ></app-form-builder>
     </div>
   `,
   styles: [`
@@ -1480,6 +1508,11 @@ export class DesignerComponent implements AfterViewChecked, OnInit, OnDestroy {
   private readonly workflowService = inject(WorkflowService);
   private readonly authService = inject(AuthService);
   private readonly cdr = inject(ChangeDetectorRef);
+
+  showFormBuilderModal = false;
+  editingFormNode: WorkflowNode | null = null;
+  builderFieldsDraft: CampoFormulario[] = [];
+  selectedBuilderField: CampoFormulario | null = null;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -1983,6 +2016,25 @@ export class DesignerComponent implements AfterViewChecked, OnInit, OnDestroy {
   removeOpcion(field: CampoFormulario, index: number): void {
     field.opciones = (field.opciones || []).filter((_, itemIndex) => itemIndex !== index);
     this.broadcastState();
+  }
+
+  openFormBuilder(node: WorkflowNode): void {
+    this.editingFormNode = node;
+    this.showFormBuilderModal = true;
+  }
+
+  closeFormBuilder(): void {
+    this.showFormBuilderModal = false;
+    this.editingFormNode = null;
+  }
+
+  onSaveFormBuilder(updatedCampos: CampoFormulario[]): void {
+    if (this.editingFormNode) {
+      this.editingFormNode.campos = updatedCampos;
+      this.scheduleRedraw();
+      this.broadcastState();
+    }
+    this.closeFormBuilder();
   }
 
   loadFuncionarios(): void {
